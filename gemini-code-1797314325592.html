@@ -1,0 +1,659 @@
+<!DOCTYPE html>
+<html lang="gu">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>કૃષિ સારથી — સંપૂર્ણ ખેતી અને સરકારી યોજના પોર્ટલ</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.2/package/dist/xlsx.full.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Gujarati:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@500;600;700&display=swap" rel="stylesheet">
+  <style>
+    body { font-family: 'Noto Sans Gujarati', 'Plus Jakarta Sans', sans-serif; background: #f4f7f4; color: #1a2e22; }
+    .tab-active { background: #15803d; color: #fff; box-shadow: 0 4px 12px rgba(21,128,61,0.28); }
+    .glass-card { background: #ffffff; border: 1px solid #e2ece5; border-radius: 16px; box-shadow: 0 2px 10px rgba(16,42,27,0.04); }
+    .whitespace-pre-line { white-space: pre-line; }
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 999px; }
+  </style>
+</head>
+<body class="min-h-screen pb-16">
+
+  <!-- Top Header -->
+  <header class="bg-gradient-to-r from-emerald-900 via-green-800 to-teal-800 text-white sticky top-0 z-40 shadow-lg">
+    <div class="max-w-7xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-xl bg-amber-400 text-emerald-950 flex items-center justify-center font-extrabold text-xl shadow">🌾</div>
+        <div>
+          <h1 class="text-lg sm:text-xl font-extrabold tracking-tight">કૃષિ અને નાગરિક સહાય પોર્ટલ</h1>
+          <p class="text-xs text-emerald-100">પાક મુજબ સંપૂર્ણ માહિતી • CIBRC 766+ દવાઓ • 212 બિયારણ • 104 યોજનાઓ • ખર્ચ-નફો • KVK</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button onclick="startVoiceSearch()" title="બોલીને શોધો" class="px-3 py-2 rounded-xl bg-white/15 hover:bg-white/25 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          🎤 <span>બોલીને શોધો</span>
+        </button>
+        <label class="cursor-pointer px-3 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-emerald-950 text-xs sm:text-sm font-bold flex items-center gap-1.5 shadow transition">
+          📂 <span>Excel અપલોડ કરો</span>
+          <input type="file" id="excelUploadInput" accept=".xlsx,.xls" multiple class="hidden" onchange="handleExcelUpload(event)" />
+        </label>
+      </div>
+    </div>
+
+    <!-- Global Search & Navigation Tabs -->
+    <div class="bg-emerald-950/40 border-t border-white/10">
+      <div class="max-w-7xl mx-auto px-4 py-2.5 flex flex-col md:flex-row gap-2.5 items-stretch md:items-center">
+        <div class="relative flex-1">
+          <input id="globalSearch" type="text" oninput="renderActiveTab()"
+            placeholder="કોઈપણ પાક, દવા (Technical/Brand), રોગ, બિયારણ, યોજના કે KVK શોધો..."
+            class="w-full pl-9 pr-8 py-2 rounded-xl bg-white text-gray-900 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-amber-400" />
+          <span class="absolute left-3 top-2.5 text-gray-400 text-sm">🔍</span>
+          <button onclick="document.getElementById('globalSearch').value='';renderActiveTab();" class="absolute right-2.5 top-2 text-gray-400 hover:text-gray-700 text-sm">✕</button>
+        </div>
+        <div id="statsBadge" class="text-xs text-emerald-100 font-medium px-2 flex items-center gap-2"></div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Module Navigation Bar -->
+  <nav class="max-w-7xl mx-auto px-4 pt-4">
+    <div class="flex gap-2 overflow-x-auto pb-2" id="navTabs">
+      <button onclick="switchTab('crop360')" data-tab="crop360" class="tab-btn tab-active px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition">🌱 પાક મુજબ સંપૂર્ણ વિગત (Crop-Wise)</button>
+      <button onclick="switchTab('diseases')" data-tab="diseases" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">🐛 રોગ અને જીવાત (120)</button>
+      <button onclick="switchTab('cibrc')" data-tab="cibrc" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">🧪 દવાઓ, ખાતર અને સૂક્ષ્મ તત્વો (766)</button>
+      <button onclick="switchTab('seeds')" data-tab="seeds" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">🌾 ગુજરાત બિયારણ ડિરેક્ટરી (212)</button>
+      <button onclick="switchTab('organic')" data-tab="organic" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">🍃 ઓર્ગેનિક અને પ્રાકૃતિક ખેતી</button>
+      <button onclick="switchTab('costs')" data-tab="costs" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">💰 પાક ખર્ચ અને આવક કેલ્ક્યુલેટર</button>
+      <button onclick="switchTab('schemes')" data-tab="schemes" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">🏛️ સરકારી યોજનાઓ અને લિંક (104)</button>
+      <button onclick="switchTab('contacts')" data-tab="contacts" class="tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition">📞 KVK અને કૃષિ યુનિવર્સિટી (37)</button>
+    </div>
+  </nav>
+
+  <!-- Main Content Container -->
+  <main id="appContent" class="max-w-7xl mx-auto px-4 pt-4">
+    <div class="glass-card p-10 text-center text-gray-600">
+      <div class="text-3xl mb-2">⏳</div>
+      <p class="font-bold">ડેટા લોડ થઈ રહ્યો છે... (krushi_full_data.json અથવા ઉપરના બટનથી Excel ફાઇલો પસંદ કરો)</p>
+    </div>
+  </main>
+
+  <script>
+    let DB = {
+      schemes: [], contacts: [], costs: [], diseases: [],
+      organicDefs: [], organicProds: [], cibrc: [], seeds: []
+    };
+    let activeTab = 'crop360';
+    let selectedCropKey = '';
+    let vighaInput = 5;
+    let vighaPerAcre = 2.5;
+
+    // Load pre-compiled JSON from all 5 Excel files
+    async function initData() {
+      try {
+        const res = await fetch('krushi_full_data.json');
+        if (res.ok) {
+          DB = await res.json();
+          updateStatsBadge();
+          renderActiveTab();
+        }
+      } catch (e) {
+        console.warn("Load JSON or upload Excel files directly.", e);
+      }
+    }
+
+    function updateStatsBadge() {
+      document.getElementById('statsBadge').innerHTML = `
+        <span class="bg-white/15 px-2.5 py-1 rounded-lg">યોજના: <b>${DB.schemes.length}</b></span>
+        <span class="bg-white/15 px-2.5 py-1 rounded-lg">દવા/ખાતર: <b>${DB.cibrc.length}</b></span>
+        <span class="bg-white/15 px-2.5 py-1 rounded-lg">બિયારણ: <b>${DB.seeds.length}</b></span>
+        <span class="bg-white/15 px-2.5 py-1 rounded-lg">રોગ-જીવાત: <b>${DB.diseases.length}</b></span>
+      `;
+    }
+
+    // Direct Multi-Excel Upload & Live Parser (Preserves every single word from uploaded .xlsx files)
+    async function handleExcelUpload(event) {
+      const files = Array.from(event.target.files);
+      if (!files.length) return;
+      for (const file of files) {
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array' });
+        wb.SheetNames.forEach(sheetName => {
+          const rows = XLSX.utils.sheet_to_json(wb.Sheets[sheetName], { header: 1, defval: '' });
+          const headerText = rows.slice(0, 5).flat().join(' ');
+          if (headerText.includes('યોજનાનું નામ') || headerText.includes('ઓફિશિયલ વેબસાઇટ')) {
+            DB.schemes = DB.schemes.filter(x => x.category !== sheetName);
+            rows.forEach(r => {
+              if (String(r[0]).trim().match(/^\d+$/) && r[1]) {
+                DB.schemes.push({ category: sheetName, sr: Number(r[0]), name: String(r[1]).trim(), details: String(r[2]).trim(), docs: String(r[3]).trim(), link: String(r[4]).trim() });
+              }
+            });
+          } else if (headerText.includes('કૃષિ વિજ્ઞાન કેન્દ્ર') && headerText.includes('ઈમેલ')) {
+            const parsed = [];
+            rows.forEach(r => {
+              if (String(r[0]).trim().match(/^\d+$/) && r[2]) {
+                parsed.push({ sr: Number(r[0]), category: String(r[1]).trim(), name: String(r[2]).trim(), district: String(r[3]).trim(), head: String(r[4]).trim(), mobile: String(r[5]).trim(), landline: String(r[6]).trim(), email: String(r[7]).trim(), website: String(r[8]).trim() });
+              }
+            });
+            if (parsed.length) DB.contacts = parsed;
+          } else if (headerText.includes('જમીન તૈયારી અને વાવણી')) {
+            const parsed = [];
+            rows.forEach(r => {
+              if (String(r[0]).trim().match(/^\d+$/) && r[1]) {
+                const prep=+r[3]||0, seed=+r[4]||0, fert=+r[5]||0, irrig=+r[6]||0, weed=+r[7]||0, pest=+r[8]||0, harv=+r[9]||0, pack=+r[10]||0;
+                const totalCost = prep+seed+fert+irrig+weed+pest+harv+pack;
+                const yieldQ = +r[12]||0, priceQ = +r[13]||0, totalInc = yieldQ*priceQ, netProfit = totalInc - totalCost;
+                parsed.push({ sr: Number(r[0]), crop: String(r[1]).trim(), season: String(r[2]).trim(), prep, seed, fert, irrig, weed, pest, harv, pack, totalCost, yieldQ, priceQ, totalInc, netProfit, roi: totalCost ? ((netProfit/totalCost)*100).toFixed(1) : 0 });
+              }
+            });
+            if (parsed.length) DB.costs = parsed;
+          } else if (sheetName.includes('રોગ_અને_જીવાત') || headerText.includes('લક્ષણો અને નુકસાનની ઓળખ')) {
+            const parsed = [];
+            let curCrop = '';
+            rows.forEach(r => {
+              const c0 = String(r[0]).trim();
+              if (c0 && !c0.match(/^\d+$/) && c0 !== 'ક્રમ' && !r[1] && c0.includes('—')) {
+                curCrop = c0.replace('— રોગ અને જીવાત વ્યવસ્થાપન', '').trim();
+              } else if (c0.match(/^\d+$/) && r[2]) {
+                parsed.push({ crop: curCrop, sr: Number(c0), type: String(r[1]).trim(), name: String(r[2]).trim(), symptoms: String(r[3]).trim(), chemical: String(r[4]).trim(), organic: String(r[5]).trim() });
+              }
+            });
+            if (parsed.length) DB.diseases = parsed;
+          } else if (sheetName.includes('ઓર્ગેનિક') || headerText.includes('બનાવવાની સંપૂર્ણ રીત')) {
+            const defs = [], prods = [];
+            rows.forEach(r => {
+              const c0 = String(r[0]).trim();
+              if (c0.match(/^\d+$/) && r[1]) {
+                prods.push({ sr: Number(c0), name: String(r[1]).trim(), category: String(r[2]).trim(), usage: String(r[3]).trim(), prep: String(r[4]).trim(), days: String(r[5]).trim(), dose: String(r[6]).trim() });
+              } else if (c0 && !r[1] && r[2] && c0.includes('ખેતી')) {
+                defs.push({ name: c0, desc: String(r[2]).trim() });
+              }
+            });
+            if (prods.length) { DB.organicProds = prods; if (defs.length) DB.organicDefs = defs; }
+          } else if (sheetName.includes('CIBRC') || headerText.includes('ટેકનિકલ નામ')) {
+            const parsed = [];
+            rows.forEach(r => {
+              if (String(r[0]).trim().match(/^\d+$/) && r[2]) {
+                parsed.push({ sr: Number(r[0]), category: String(r[1]).trim(), technical: String(r[2]).trim(), brands: String(r[3]).trim(), dose: String(r[4]).trim(), usage: String(r[5]).trim() });
+              }
+            });
+            if (parsed.length) DB.cibrc = parsed;
+          } else if (sheetName === 'All_Varieties' || headerText.includes('પહેલી વીણી / કાપણી શરૂ')) {
+            const parsed = [];
+            rows.forEach(r => {
+              if (String(r[0]).trim().match(/^\d+$/) && r[3]) {
+                parsed.push({ sr: Number(r[0]), category: String(r[1]).trim(), crop: String(r[2]).trim(), variety: String(r[3]).trim(), brand: String(r[4]).trim(), type: String(r[5]).trim(), season: String(r[6]).trim(), firstHarvest: String(r[7]).trim(), totalDays: String(r[8]).trim(), seedRate: String(r[9]).trim(), features: String(r[10]).trim() });
+              }
+            });
+            if (parsed.length) DB.seeds = parsed;
+          }
+        });
+      }
+      updateStatsBadge();
+      renderActiveTab();
+      alert('✅ બધી Excel ફાઇલોનો સંપૂર્ણ ડેટા સફળતાપૂર્વક અપડેટ થઈ ગયો છે!');
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      document.querySelectorAll('.tab-btn').forEach(btn => {
+        if (btn.dataset.tab === tab) {
+          btn.className = 'tab-btn tab-active px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap transition';
+        } else {
+          btn.className = 'tab-btn bg-white text-gray-700 hover:bg-green-50 px-4 py-2.5 rounded-xl text-sm font-bold whitespace-nowrap border border-gray-200 transition';
+        }
+      });
+      renderActiveTab();
+    }
+
+    function getQuery() {
+      return (document.getElementById('globalSearch').value || '').trim().toLowerCase();
+    }
+
+    function matchAll(obj, q) {
+      if (!q) return true;
+      return Object.values(obj).some(v => String(v).toLowerCase().includes(q));
+    }
+
+    // Normalize crop names across all sheets (e.g., "૧. કપાસ (COTTON)" -> "કપાસ")
+    function normalizeCropBase(raw) {
+      return String(raw || '')
+        .replace(/^[૦-૯0-9]+\.\s*/, '')
+        .replace(/\(.*?\)/g, '')
+        .trim();
+    }
+
+    function getUnifiedCrops() {
+      const map = new Map();
+      const addCrop = (rawName) => {
+        const base = normalizeCropBase(rawName);
+        if (!base) return;
+        if (!map.has(base)) map.set(base, { base, labels: new Set() });
+        map.get(base).labels.add(rawName);
+      };
+      DB.diseases.forEach(d => addCrop(d.crop));
+      DB.seeds.forEach(s => addCrop(s.crop));
+      DB.costs.forEach(c => addCrop(c.crop));
+      return Array.from(map.values());
+    }
+
+    function renderActiveTab() {
+      const container = document.getElementById('appContent');
+      const q = getQuery();
+
+      if (activeTab === 'crop360') renderCrop360(container, q);
+      else if (activeTab === 'diseases') renderDiseases(container, q);
+      else if (activeTab === 'cibrc') renderCibrc(container, q);
+      else if (activeTab === 'seeds') renderSeeds(container, q);
+      else if (activeTab === 'organic') renderOrganic(container, q);
+      else if (activeTab === 'costs') renderCosts(container, q);
+      else if (activeTab === 'schemes') renderSchemes(container, q);
+      else if (activeTab === 'contacts') renderContacts(container, q);
+    }
+
+    // 1. UNIFIED CROP-WISE 360 DASHBOARD
+    function renderCrop360(container, q) {
+      const crops = getUnifiedCrops().filter(c => !q || c.base.toLowerCase().includes(q) || Array.from(c.labels).some(l => l.toLowerCase().includes(q)));
+      if (!crops.length) {
+        container.innerHTML = `<div class="glass-card p-8 text-center text-gray-500 font-bold">કોઈ પાક મળ્યો નથી.</div>`;
+        return;
+      }
+      if (!selectedCropKey || !crops.some(c => c.base === selectedCropKey)) {
+        selectedCropKey = crops[0].base;
+      }
+
+      const cropDiseases = DB.diseases.filter(d => normalizeCropBase(d.crop) === selectedCropKey);
+      const cropSeeds = DB.seeds.filter(s => normalizeCropBase(s.crop) === selectedCropKey);
+      const cropCost = DB.costs.find(c => normalizeCropBase(c.crop) === selectedCropKey);
+      const cropChemicals = DB.cibrc.filter(c => c.usage.includes(selectedCropKey) || c.technical.toLowerCase().includes(selectedCropKey.toLowerCase()));
+      const cropOrganics = DB.organicProds.filter(o => o.usage.includes(selectedCropKey) || o.usage.includes('તમામ પાકો'));
+
+      container.innerHTML = `
+        <div class="glass-card p-4 mb-5">
+          <div class="flex items-center justify-between mb-2.5">
+            <h2 class="text-base font-extrabold text-emerald-900">🌱 પાક પસંદ કરો (બધી Excel શીટ્સમાંથી એકત્રિત સંપૂર્ણ માહિતી):</h2>
+            <span class="text-xs text-gray-500 font-semibold">કુલ ${crops.length} પાકો</span>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            ${crops.map(c => `
+              <button onclick="selectedCropKey='${c.base.replace(/'/g,"\\'")}';renderActiveTab();"
+                class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold border transition ${c.base === selectedCropKey ? 'bg-emerald-700 text-white border-emerald-700 shadow' : 'bg-emerald-50/60 text-emerald-950 border-emerald-200 hover:bg-emerald-100'}">
+                ${c.base}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Summary Banner for Selected Crop -->
+        <div class="bg-gradient-to-r from-emerald-800 to-teal-700 text-white rounded-2xl p-5 mb-5 shadow-md flex flex-wrap justify-between items-center gap-4">
+          <div>
+            <span class="text-xs uppercase tracking-wider bg-white/20 px-2.5 py-1 rounded-full font-bold">પાક સંપૂર્ણ પ્રોફાઇલ</span>
+            <h2 class="text-2xl sm:text-3xl font-extrabold mt-1.5">${selectedCropKey}</h2>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
+            <div class="bg-white/15 rounded-xl px-3.5 py-2">
+              <div class="text-lg font-extrabold">${cropSeeds.length}</div>
+              <div class="text-xs text-emerald-100">બિયારણ જાતો</div>
+            </div>
+            <div class="bg-white/15 rounded-xl px-3.5 py-2">
+              <div class="text-lg font-extrabold">${cropDiseases.length}</div>
+              <div class="text-xs text-emerald-100">રોગ અને જીવાત</div>
+            </div>
+            <div class="bg-white/15 rounded-xl px-3.5 py-2">
+              <div class="text-lg font-extrabold">${cropChemicals.length}</div>
+              <div class="text-xs text-emerald-100">ભલામણ દવાઓ</div>
+            </div>
+            <div class="bg-white/15 rounded-xl px-3.5 py-2">
+              <div class="text-lg font-extrabold">${cropCost ? '₹' + cropCost.netProfit.toLocaleString('en-IN') : '—'}</div>
+              <div class="text-xs text-emerald-100">અંદાજિત નફો/એકર</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Cost Breakdown Card if available -->
+        ${cropCost ? `
+        <div class="glass-card p-5 mb-5">
+          <div class="flex flex-wrap justify-between items-center gap-2 mb-3">
+            <h3 class="text-lg font-extrabold text-emerald-900">💰 ${cropCost.crop} — પ્રતિ એકર ખર્ચ અને આવક અંદાજ (${cropCost.season})</h3>
+            <span class="px-3 py-1 rounded-full bg-green-100 text-green-800 text-xs font-extrabold">ROI: ${cropCost.roi}% | ઉત્પાદન: ${cropCost.yieldQ} ક્વિન્ટલ @ ₹${cropCost.priceQ}</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-2.5 text-xs mb-3">
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૧. જમીન તૈયારી:</b><br>₹${cropCost.prep.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૨. બિયારણ:</b><br>₹${cropCost.seed.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૩. ખાતર:</b><br>₹${cropCost.fert.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૪. પિયત:</b><br>₹${cropCost.irrig.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૫. નિંદામણ:</b><br>₹${cropCost.weed.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૬. દવા-જીવાત:</b><br>₹${cropCost.pest.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૭. કાપણી/વીણી:</b><br>₹${cropCost.harv.toLocaleString('en-IN')}</div>
+            <div class="p-2.5 rounded-xl bg-slate-50 border"><b>૮. વેચાણ/પેકિંગ:</b><br>₹${cropCost.pack.toLocaleString('en-IN')}</div>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-sm font-bold">
+            <div class="p-3 rounded-xl bg-red-50 text-red-900 border border-red-200">કુલ ખર્ચ (પ્રતિ એકર): ₹${cropCost.totalCost.toLocaleString('en-IN')}</div>
+            <div class="p-3 rounded-xl bg-blue-50 text-blue-900 border border-blue-200">કુલ આવક (પ્રતિ એકર): ₹${cropCost.totalInc.toLocaleString('en-IN')}</div>
+            <div class="p-3 rounded-xl bg-emerald-50 text-emerald-900 border border-emerald-200">ચોખ્ખો નફો (પ્રતિ એકર): ₹${cropCost.netProfit.toLocaleString('en-IN')}</div>
+          </div>
+        </div>` : ''}
+
+        <!-- Diseases & Pests Section -->
+        ${cropDiseases.length ? `
+        <div class="glass-card p-5 mb-5">
+          <h3 class="text-lg font-extrabold text-red-900 mb-3">🐛 ${selectedCropKey} — રોગ અને જીવાત નિયંત્રણ (${cropDiseases.length})</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            ${cropDiseases.map(d => `
+              <div class="border border-gray-200 rounded-xl p-4 bg-white hover:shadow-md transition">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <span class="font-extrabold text-base text-gray-900">${d.name}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-bold ${d.type.includes('રોગ') ? 'bg-amber-100 text-amber-900' : 'bg-rose-100 text-rose-900'}">${d.type}</span>
+                </div>
+                <p class="text-xs text-gray-700 mb-2"><b>🔍 લક્ષણો અને નુકસાન:</b> ${d.symptoms}</p>
+                <p class="text-xs text-blue-900 bg-blue-50 p-2.5 rounded-lg mb-2"><b>🧪 રાસાયણિક નિયંત્રણ:</b> ${d.chemical}</p>
+                <p class="text-xs text-emerald-900 bg-emerald-50 p-2.5 rounded-lg"><b>🍃 જૈવિક / પ્રાકૃતિક નિયંત્રણ:</b> ${d.organic}</p>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : ''}
+
+        <!-- Seed Varieties Section -->
+        ${cropSeeds.length ? `
+        <div class="glass-card p-5 mb-5">
+          <h3 class="text-lg font-extrabold text-amber-900 mb-3">🌾 ${selectedCropKey} — બજારમાં મળતી બિયારણ જાતો અને કાપણી દિવસો (${cropSeeds.length})</h3>
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-amber-50 text-amber-950 border-b border-amber-200">
+                  <th class="p-2.5">જાત / હાઇબ્રિડ</th>
+                  <th class="p-2.5">બ્રાન્ડ / કંપની</th>
+                  <th class="p-2.5">પ્રકાર / ઋતુ</th>
+                  <th class="p-2.5">પહેલી વીણી/કાપણી</th>
+                  <th class="p-2.5">કુલ પાકવાના દિવસો</th>
+                  <th class="p-2.5">બિયારણ દર</th>
+                  <th class="p-2.5">મુખ્ય ખાસિયત</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-100">
+                ${cropSeeds.map(s => `
+                  <tr class="hover:bg-amber-50/40">
+                    <td class="p-2.5 font-extrabold text-gray-900">${s.variety}</td>
+                    <td class="p-2.5 font-semibold text-emerald-800">${s.brand}</td>
+                    <td class="p-2.5">${s.type} •${s.season}</td>
+                    <td class="p-2.5 font-bold text-blue-800">${s.firstHarvest} દિવસ</td>
+                    <td class="p-2.5 font-bold text-purple-800">${s.totalDays} દિવસ</td>
+                    <td class="p-2.5">${s.seedRate}</td>
+                    <td class="p-2.5 text-gray-700">${s.features}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>` : ''}
+
+        <!-- Specific CIBRC Chemicals mentioning this crop -->
+        ${cropChemicals.length ? `
+        <div class="glass-card p-5 mb-5">
+          <h3 class="text-lg font-extrabold text-blue-900 mb-3">🧪 ${selectedCropKey} માટે ખાસ ભલામણ કરેલ CIBRC દવાઓ / ખાતર (${cropChemicals.length})</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${cropChemicals.map(c => `
+              <div class="p-3.5 rounded-xl border border-blue-100 bg-blue-50/30">
+                <div class="text-xs font-bold text-blue-700">${c.category}</div>
+                <div class="font-extrabold text-sm text-gray-900 mt-0.5">${c.technical}</div>
+                <div class="text-xs text-gray-700 mt-1"><b>બ્રાન્ડ:</b> ${c.brands}</div>
+                <div class="text-xs text-emerald-900 mt-1"><b>ડોઝ:</b> ${c.dose} \vert{} <b>ઉપયોગ:</b> ${c.usage}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : ''}
+
+        <!-- Organic Products applicable to this crop -->
+        ${cropOrganics.length ? `
+        <div class="glass-card p-5">
+          <h3 class="text-lg font-extrabold text-emerald-900 mb-3">🍃 ${selectedCropKey} માટે ઉપયોગી ઓર્ગેનિક / પ્રાકૃતિક ઉત્પાદનો (${cropOrganics.length})</h3>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+            ${cropOrganics.map(o => `
+              <div class="p-3.5 rounded-xl border border-emerald-200 bg-emerald-50/40">
+                <div class="font-extrabold text-sm text-emerald-950">${o.name} <span class="text-xs font-semibold text-emerald-700">(${o.category})</span></div>
+                <div class="text-xs text-gray-700 mt-1"><b>વાપરવાનું પ્રમાણ:</b> ${o.dose} (${o.days})</div>
+                <div class="text-xs text-gray-600 mt-1">${o.usage}</div>
+              </div>
+            `).join('')}
+          </div>
+        </div>` : ''}
+      `;
+    }
+
+    // 2. DISEASES & PESTS TAB
+    let diseaseCropFilter = 'ALL';
+    function renderDiseases(container, q) {
+      const uniqueCrops = ['ALL', ...new Set(DB.diseases.map(d => d.crop))];
+      const filtered = DB.diseases.filter(d => (diseaseCropFilter === 'ALL' || d.crop === diseaseCropFilter) && matchAll(d, q));
+      container.innerHTML = `
+        <div class="glass-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2 flex-wrap">
+            <label class="text-sm font-extrabold text-emerald-950">પાક ફિલ્ટર:</label>
+            <select onchange="diseaseCropFilter=this.value;renderActiveTab();" class="px-3 py-2 rounded-xl border border-gray-300 text-sm font-bold bg-white">
+              ${uniqueCrops.map(c => `<option value="${c}" ${c===diseaseCropFilter?'selected':''}>${c==='ALL'?'તમામ ૩૫+ પાકો (All Crops)':c}</option>`).join('')}
+            </select>
+          </div>
+          <span class="text-sm font-bold text-emerald-800">કુલ પરિણામ: ${filtered.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${filtered.map(d => `
+            <div class="glass-card p-4">
+              <div class="text-xs font-extrabold text-emerald-700 mb-1">${d.crop}</div>
+              <div class="flex justify-between items-start gap-2 mb-2">
+                <h3 class="font-extrabold text-base text-gray-900">${d.name}</h3>
+                <span class="px-2.5 py-0.5 rounded-full text-xs font-bold shrink-0 ${d.type.includes('રોગ')?'bg-amber-100 text-amber-900':'bg-rose-100 text-rose-900'}">${d.type}</span>
+              </div>
+              <p class="text-xs text-gray-700 mb-2 leading-relaxed"><b>🔍 લક્ષણો અને નુકસાન:</b> ${d.symptoms}</p>
+              <p class="text-xs text-blue-950 bg-blue-50 p-2.5 rounded-xl mb-2 leading-relaxed"><b>🧪 રાસાયણિક નિયંત્રણ:</b> ${d.chemical}</p>
+              <p class="text-xs text-emerald-950 bg-emerald-50 p-2.5 rounded-xl leading-relaxed"><b>🍃 જૈવિક નિયંત્રણ:</b> ${d.organic}</p>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // 3. CIBRC 766+ CHEMICALS, FERTILIZERS, MICRONUTRIENTS
+    let cibrcCatFilter = 'ALL';
+    function renderCibrc(container, q) {
+      const cats = ['ALL', ...new Set(DB.cibrc.map(c => c.category))];
+      const filtered = DB.cibrc.filter(c => (cibrcCatFilter === 'ALL' || c.category === cibrcCatFilter) && matchAll(c, q));
+      container.innerHTML = `
+        <div class="glass-card p-4 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+            <span class="text-sm font-extrabold text-emerald-950">શ્રેણી (Category) પસંદ કરો:</span>
+            <span class="text-sm font-bold text-emerald-800">કુલ ${filtered.length} /${DB.cibrc.length} દવાઓ-ખાતર</span>
+          </div>
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            ${cats.map(cat => `
+              <button onclick="cibrcCatFilter='${cat.replace(/'/g,"\\'")}';renderActiveTab();"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border ${cibrcCatFilter===cat?'bg-emerald-700 text-white border-emerald-700':'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50'}">
+                ${cat==='ALL'?'તમામ શ્રેણી (All)':cat}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="glass-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-emerald-900 text-white">
+                  <th class="p-3">ક્રમ</th>
+                  <th class="p-3">શ્રેણી</th>
+                  <th class="p-3">ટેકનિકલ નામ (CIBRC Technical)</th>
+                  <th class="p-3">પ્રચલિત બ્રાન્ડ / ટ્રેડ નામ</th>
+                  <th class="p-3">પ્રમાણ / ડોઝ</th>
+                  <th class="p-3">મુખ્ય ઉપયોગ</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                ${filtered.map(c => `
+                  <tr class="hover:bg-emerald-50/50">
+                    <td class="p-3 font-bold text-gray-500">${c.sr}</td>
+                    <td class="p-3"><span class="px-2 py-0.5 rounded-md bg-emerald-100 text-emerald-900 text-xs font-bold">${c.category}</span></td>
+                    <td class="p-3 font-extrabold text-gray-900">${c.technical}</td>
+                    <td class="p-3 text-gray-800">${c.brands}</td>
+                    <td class="p-3 font-bold text-blue-900 whitespace-nowrap">${c.dose}</td>
+                    <td class="p-3 text-gray-700">${c.usage}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // 4. SEEDS DIRECTORY (212 VARIETIES)
+    let seedCropFilter = 'ALL';
+    function renderSeeds(container, q) {
+      const crops = ['ALL', ...new Set(DB.seeds.map(s => s.crop))];
+      const filtered = DB.seeds.filter(s => (seedCropFilter === 'ALL' || s.crop === seedCropFilter) && matchAll(s, q));
+      container.innerHTML = `
+        <div class="glass-card p-4 mb-4 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2">
+            <label class="text-sm font-extrabold">પાક પસંદ કરો:</label>
+            <select onchange="seedCropFilter=this.value;renderActiveTab();" class="px-3 py-2 rounded-xl border border-gray-300 text-sm font-bold bg-white">
+              ${crops.map(c => `<option value="${c}" ${c===seedCropFilter?'selected':''}>${c==='ALL'?'તમામ ૨૮ પાકો (212 જાતો)':c}</option>`).join('')}
+            </select>
+          </div>
+          <span class="text-sm font-bold text-emerald-800">કુલ જાતો: ${filtered.length}</span>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${filtered.map(s => `
+            <div class="glass-card p-4 flex flex-col justify-between">
+              <div>
+                <div class="flex justify-between items-center text-xs mb-1">
+                  <span class="font-bold text-emerald-700">${s.crop}</span>
+                  <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-900 font-bold">${s.season}</span>
+                </div>
+                <h3 class="text-base font-extrabold text-gray-900">${s.variety}</h3>
+                <div class="text-xs font-bold text-blue-800 mb-2">${s.brand} • ${s.type}</div>
+                <div class="grid grid-cols-2 gap-2 text-xs bg-slate-50 p-2.5 rounded-xl border mb-2">
+                  <div><b>પહેલી વીણી/કાપણી:</b><br><span class="text-emerald-800 font-extrabold">${s.firstHarvest} દિવસ</span></div>
+                  <div><b>કુલ પાકવાના દિવસો:</b><br><span class="text-purple-800 font-extrabold">${s.totalDays} દિવસ</span></div>
+                </div>
+                <div class="text-xs text-gray-700 mb-1"><b>વીઘા દીઠ બિયારણ દર:</b> ${s.seedRate}</div>
+              </div>
+              <div class="text-xs text-gray-600 pt-2 border-t mt-2"><b>ખાસિયત:</b> ${s.features}</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // 5. ORGANIC & NATURAL FARMING
+    function renderOrganic(container, q) {
+      const filteredProds = DB.organicProds.filter(o => matchAll(o, q));
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+          ${DB.organicDefs.map(d => `
+            <div class="glass-card p-4 border-l-4 border-l-emerald-600">
+              <h3 class="font-extrabold text-base text-emerald-900 mb-1">${d.name}</h3>
+              <p class="text-xs sm:text-sm text-gray-700 leading-relaxed">${d.desc}</p>
+            </div>
+          `).join('')}
+        </div>
+        <h3 class="text-lg font-extrabold text-emerald-950 mb-3">🍃 જૈવિક અને પ્રાકૃતિક ઉત્પાદનો બનાવવાની રીત અને ઉપયોગ (${filteredProds.length})</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${filteredProds.map(o => `
+            <div class="glass-card p-5">
+              <div class="flex justify-between items-start gap-2 mb-2">
+                <h4 class="text-base font-extrabold text-gray-900">${o.sr}. ${o.name}</h4>
+                <span class="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-900 text-xs font-bold">${o.category}</span>
+              </div>
+              <div class="text-xs text-gray-700 mb-2"><b>🌱 શેમાં વપરાય:</b> ${o.usage}</div>
+              <div class="text-xs text-gray-800 bg-amber-50/70 border border-amber-200 p-3 rounded-xl mb-2 leading-relaxed"><b>🛠️ બનાવવાની સંપૂર્ણ રીત:</b> ${o.prep}</div>
+              <div class="flex flex-wrap gap-2 text-xs font-bold">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 text-blue-900">⏱️ સમય: ${o.days}</span>
+                <span class="px-2.5 py-1 rounded-lg bg-green-50 text-green-900">💧 પ્રમાણ: ${o.dose}</span>
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+
+    // 6. CROP COST, INCOME & LIVE VIGHA CALCULATOR
+    function renderCosts(container, q) {
+      const filtered = DB.costs.filter(c => matchAll(c, q));
+      const factor = vighaInput / vighaPerAcre;
+      container.innerHTML = `
+        <div class="glass-card p-5 mb-5 bg-gradient-to-r from-amber-50 to-emerald-50 border-emerald-200">
+          <h2 class="text-lg font-extrabold text-emerald-950 mb-2">🧮 તમારી જમીન (વીઘા) મુજબ જીવંત ખર્ચ અને આવક કેલ્ક્યુલેટર</h2>
+          <div class="flex flex-wrap items-center gap-4 text-sm">
+            <div>
+              <label class="font-bold block text-xs text-gray-700 mb-1">તમારી જમીન (વીઘા લખો):</label>
+              <input type="number" step="0.5" min="0.5" value="${vighaInput}" oninput="vighaInput=parseFloat(this.value)||0;renderActiveTab();"
+                class="w-36 px-3 py-2 rounded-xl border border-emerald-400 font-extrabold text-base bg-white" />
+            </div>
+            <div>
+              <label class="font-bold block text-xs text-gray-700 mb-1">૧ એકર બરાબર વીઘા:</label>
+              <input type="number" step="0.1" min="1" value="${vighaPerAcre}" oninput="vighaPerAcre=parseFloat(this.value)||2.5;renderActiveTab();"
+                class="w-36 px-3 py-2 rounded-xl border border-gray-300 font-bold text-base bg-white" />
+            </div>
+            <div class="px-4 py-2.5 rounded-xl bg-emerald-800 text-white font-extrabold">
+              કુલ એકર: ${factor.toFixed(2)} એકર (${vighaInput} વીઘા)
+            </div>
+          </div>
+        </div>
+
+        <div class="glass-card overflow-hidden">
+          <div class="overflow-x-auto">
+            <table class="w-full text-left border-collapse text-xs sm:text-sm">
+              <thead>
+                <tr class="bg-emerald-900 text-white">
+                  <th class="p-3">પાકનું નામ</th>
+                  <th class="p-3">ઋતુ</th>
+                  <th class="p-3">ખર્ચ/એકર (₹)</th>
+                  <th class="p-3">ઉત્પાદન (ક્વિ./એકર)</th>
+                  <th class="p-3">ભાવ (₹/ક્વિ.)</th>
+                  <th class="p-3">નફો/એકર (₹)</th>
+                  <th class="p-3 bg-amber-600">તમારા ${vighaInput} વીઘાનો ખર્ચ</th>
+                  <th class="p-3 bg-emerald-700">તમારા ${vighaInput} વીઘાનો ચોખ્ખો નફો</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-gray-200">
+                ${filtered.map(c => `
+                  <tr class="hover:bg-emerald-50/50">
+                    <td class="p-3 font-extrabold text-gray-900">${c.crop}</td>
+                    <td class="p-3 text-xs">${c.season}</td>
+                    <td class="p-3 text-red-700 font-bold">₹${c.totalCost.toLocaleString('en-IN')}</td>
+                    <td class="p-3">${c.yieldQ}</td>
+                    <td class="p-3">₹${c.priceQ.toLocaleString('en-IN')}</td>
+                    <td class="p-3 text-emerald-700 font-extrabold">₹${c.netProfit.toLocaleString('en-IN')}</td>
+                    <td class="p-3 bg-amber-50/60 font-bold text-amber-950">₹${Math.round(c.totalCost * factor).toLocaleString('en-IN')}</td>
+                    <td class="p-3 bg-emerald-50/70 font-extrabold text-emerald-900">₹${Math.round(c.netProfit * factor).toLocaleString('en-IN')}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    // 7. GOVERNMENT SCHEMES & LINKS (104 ENTRIES)
+    let schemeCatFilter = 'ALL';
+    function renderSchemes(container, q) {
+      const cats = ['ALL', ...new Set(DB.schemes.map(s => s.category))];
+      const filtered = DB.schemes.filter(s => (schemeCatFilter === 'ALL' || s.category === schemeCatFilter) && matchAll(s, q));
+      container.innerHTML = `
+        <div class="glass-card p-4 mb-4">
+          <div class="flex gap-1.5 overflow-x-auto pb-1">
+            ${cats.map(cat => `
+              <button onclick="schemeCatFilter='${cat.replace(/'/g,"\\'")}';renderActiveTab();"
+                class="px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap border ${schemeCatFilter===cat?'bg-emerald-700 text-white border-emerald-700':'bg-gray-50 text-gray-700 border-gray-200 hover:bg-emerald-50'}">
+                ${cat==='ALL'?'તમામ ૧૦૪ યોજનાઓ (All)':cat}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          ${filtered.map(s => `
+            <div class="glass-card p-5 flex flex-col justify-between">
+              <div>
+                <div class="text-xs font-bold text-emerald-700 mb-1">${s.category}</div>
+                <h3 class="text-base font-extrabold text-gray-900 mb-2">${s.name}</h3>
+                <p class="text-xs sm:text-sm text-gray-700 mb-3 leading-relaxed">${s.details}</p>
+                <div class="text-xs bg-slate-50 border rounded-xl p-3 mb-3 whitespace-pre-line text-gray-800"><b>📄 જરૂરી દસ્તાવેજો:</b>\n${s.docs}</div>
+              </div>
+              ${s.link ? `<a href="${s.link}" target="_blank" rel="noopener" class="inline-flex items-center justify-center gap-2 w-full py
